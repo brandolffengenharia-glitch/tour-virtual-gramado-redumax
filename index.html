@@ -34090,9 +34090,27 @@ function applyClipping(){
   const toggle=document.getElementById('btn-cut-toggle');
   if(toggle) toggle.textContent=clipActive?'Desativar corte':'Ativar corte';
 }
+function camSnap(){
+  const d=new THREE.Vector3(); camera.getWorldDirection(d);
+  return {p:[camera.position.x,camera.position.y,camera.position.z],d:[d.x,d.y,d.z],fov:camera.fov};
+}
+function camApply(c){
+  if(!c) return;
+  if(c.p && c.d){
+    const P=new THREE.Vector3(c.p[0],c.p[1],c.p[2]), D=new THREE.Vector3(c.d[0],c.d[1],c.d[2]).normalize();
+    const R=Math.max(1, Math.min(orbit.radius||10, 10));
+    orbit.target.copy(P).addScaledVector(D,R);
+    const off=P.clone().sub(orbit.target);
+    orbit.radius=R; orbit.phi=Math.acos(Math.max(-1,Math.min(1,off.y/R))); orbit.theta=Math.atan2(off.x,off.z);
+    if(c.fov){ camera.fov=c.fov; camera.updateProjectionMatrix(); }
+  } else if(c.t){
+    orbit.target.set(c.t[0],c.t[1],c.t[2]); orbit.radius=c.r; orbit.theta=c.th; orbit.phi=c.ph;
+  }
+  orbitApply();
+}
 function cutSnapshot(name){
   return {name:name||'Corte',active:clipActive,xMin:cutState.xMin,xMax:cutState.xMax,yMin:cutState.yMin,yMax:cutState.yMax,zMin:cutState.zMin,zMax:cutState.zMax,
-    cam:{t:[orbit.target.x,orbit.target.y,orbit.target.z],r:orbit.radius,th:orbit.theta,ph:orbit.phi},
+    cam:camSnap(),
     hid:[...hiddenEls], cats:Object.keys(categories).filter(n=>!categories[n].visible), disc:[...discOff], ann:[], pins:[], id:'v'+Date.now()};
 }
 function updateCutInputs(){
@@ -35040,7 +35058,7 @@ function openView(item,idx){
   if(item.hid){ hiddenEls.clear(); item.hid.forEach(h=>hiddenEls.add(h)); }
   if(item.cats){ Object.keys(categories).forEach(n=>categories[n].visible=!item.cats.includes(n)); }
   if(item.disc){ discOff.clear(); item.disc.forEach(d=>discOff.add(d)); buildDiscPanel(); }
-  if(item.cam){ orbit.target.set(item.cam.t[0],item.cam.t[1],item.cam.t[2]); orbit.radius=item.cam.r; orbit.theta=item.cam.th; orbit.phi=item.cam.ph; orbitApply(); }
+  camApply(item.cam);
   applyClipping(); applyVisibilityFilters(); try{buildCatPanel();}catch(_){} buildBusca();
   document.getElementById('vb-nome').textContent=curView.name;
   document.getElementById('vb-anotar').style.display = idx===null ? 'none' : '';
@@ -35049,7 +35067,7 @@ function openView(item,idx){
 }
 function closeView(){ setAnnotEdit(false); curView=null; curViewIdx=null; annotShow=false; annotCv.style.display='none'; document.getElementById('view-bar').style.display='none'; renderPins(); }
 document.getElementById('vb-fechar').onclick=closeView;
-document.getElementById('vb-anotar').onclick=()=>{ if(!curView) return; if(curView.cam){ orbit.target.set(curView.cam.t[0],curView.cam.t[1],curView.cam.t[2]); orbit.radius=curView.cam.r; orbit.theta=curView.cam.th; orbit.phi=curView.cam.ph; orbitApply(); } annotShow=true; annotCv.style.display='block'; drawAnnot(); setAnnotEdit(true); };
+document.getElementById('vb-anotar').onclick=()=>{ if(!curView) return; camApply(curView.cam); annotShow=true; annotCv.style.display='block'; drawAnnot(); setAnnotEdit(true); };
 function setAnnotEdit(on){ annotEditing=on; document.getElementById('annot-bar').style.display=on?'flex':'none'; annotCv.classList.toggle('edit', on && annotTool!=='pin'); }
 document.querySelectorAll('#annot-bar [data-t]').forEach(b=>b.onclick=()=>{ annotTool=b.dataset.t; document.querySelectorAll('#annot-bar [data-t]').forEach(x=>x.classList.toggle('on',x===b)); annotCv.classList.toggle('edit', annotTool!=='pin'); });
 document.querySelectorAll('#annot-bar [data-c]').forEach(b=>b.onclick=()=>{ annotColor=b.dataset.c; });
